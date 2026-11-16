@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { generarClasificacion, agruparPorRegatista } from "@/lib/scoring";
 import { calcularLogros, type LogroHistorialEntry } from "@/lib/logros";
+import { REGATAS_CLASIFICACION } from "@/lib/regatas-clasificacion";
 
 // Data del perfil de un regatista -usada tanto por el perfil público
 // (/regatistas/[id]) como por el dashboard propio (/mi-perfil), para que
@@ -14,20 +15,10 @@ export async function getRegatistaProfile(id: string) {
       otrosClubes: true,
       // Solo el apodo (decorativo) de la cuenta vinculada: nunca el email ni nada más.
       user: { select: { apodo: true } },
-      resultados: {
-        include: {
-          regata: {
-            include: {
-              campeonato: {
-                include: {
-                  clase: true,
-                  sede: true,
-                },
-              },
-            },
-          },
-        },
-      },
+      // Solo hace falta saber en qué campeonatos corrió. Antes se traía cada
+      // resultado con su regata, campeonato, clase y sede completos (repetidos
+      // por cada regata): mucho más de lo que se usa.
+      resultados: { select: { regata: { select: { campeonatoId: true } } } },
     },
   });
 
@@ -48,15 +39,9 @@ export async function getRegatistaProfile(id: string) {
     include: {
       clase: true,
       sede: true,
-      regatas: {
-        include: {
-          resultados: {
-            include: {
-              regatista: { include: { club: true } },
-            },
-          },
-        },
-      },
+      // Solo las columnas que usa la clasificación (nada de fotos, JSON ni el
+      // club entero repetido por cada resultado de toda la flota).
+      regatas: REGATAS_CLASIFICACION,
     },
   });
 

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getRankingGeneral } from "@/lib/ranking-general";
 import { LOGROS, type LogroHistorialEntry, type LogroRegatistaInfo, type LogroDesbloqueado } from "@/lib/logros-catalogo";
@@ -208,30 +209,28 @@ async function calcularLogrosDeClub(
 ): Promise<LogroDesbloqueado[]> {
   if (!clubId) return [];
 
-  async function primero(puestoFiltro: { lte: number } | number): Promise<string | null> {
-    const resultados = await prisma.resultado.findMany({
-      where: {
-        puesto: puestoFiltro,
-        regatista: { clubId },
-        regata: { campeonato: { estado: "PUBLICADO" } },
-      },
-      select: {
-        regatistaId: true,
-        regata: { select: { campeonato: { select: { anio: true, fechaInicio: true } } } },
-      },
-    });
-    if (resultados.length === 0) return null;
-    resultados.sort((a, b) => {
-      const fa = a.regata.campeonato.fechaInicio ?? new Date(a.regata.campeonato.anio, 0, 1);
-      const fb = b.regata.campeonato.fechaInicio ?? new Date(b.regata.campeonato.anio, 0, 1);
-      return fa.getTime() - fb.getTime();
-    });
-    return resultados[0].regatistaId;
+  // La base devuelve UNA sola fila (la más antigua). Antes se traían todos los
+  // podios de todos los miembros del club para ordenarlos acá y quedarse con
+  // el primero, dos veces por cada visita a una ficha.
+  async function primero(maxPuesto: number): Promise<string | null> {
+    const filas = await prisma.$queryRaw<{ regatistaId: string }[]>(Prisma.sql`
+      SELECT r."regatistaId"
+      FROM "Resultado" r
+      JOIN "Regatista" g ON g."id" = r."regatistaId"
+      JOIN "Regata" ra ON ra."id" = r."regataId"
+      JOIN "Campeonato" c ON c."id" = ra."campeonatoId"
+      WHERE r."puesto" <= ${maxPuesto}
+        AND g."clubId" = ${clubId}
+        AND c."estado" = 'PUBLICADO'
+      ORDER BY COALESCE(c."fechaInicio", make_timestamp(c."anio", 1, 1, 0, 0, 0)) ASC, r."id" ASC
+      LIMIT 1
+    `);
+    return filas[0]?.regatistaId ?? null;
   }
 
   const out: LogroDesbloqueado[] = [];
   const [primerPodio, primerCampeon] = await Promise.all([
-    primero({ lte: 3 }),
+    primero(3),
     primero(1),
   ]);
   if (primerPodio === regatistaId) out.push({ id: "primer-podio-club", detalle: "" });
