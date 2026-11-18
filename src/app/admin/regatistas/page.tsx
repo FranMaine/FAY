@@ -93,6 +93,18 @@ export default function AdminRegatistasPage() {
     }
   };
 
+  const eliminar = async (r: Regatista) => {
+    try {
+      const res = await fetch(`/api/admin/regatistas/${r.id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo eliminar");
+      toast.success(`Se eliminó a ${r.nombre}`);
+      await fetchRegatistas();
+    } catch (err) {
+      toast.error(mensajeDeError(err));
+    }
+  };
+
   const abrirNuevo = () => {
     setEditing(null);
     setIsModalOpen(true);
@@ -199,13 +211,12 @@ export default function AdminRegatistasPage() {
                         >
                           <EditIcon className="w-4 h-4" />
                         </Button>
-                        {/*
-                          Borrar un regatista implica decidir qué pasa con su
-                          historial de resultados y con su vínculo de cuenta,
-                          si tiene uno -no es una operación segura para hacer
-                          con un click sin esa lógica definida, así que no
-                          hay botón de eliminar todavía.
-                        */}
+                        {/* El servidor rechaza borrar uno con resultados o cuenta vinculada. */}
+                        <ConfirmDeleteButton
+                          label={`Eliminar a ${r.nombre}`}
+                          confirmLabel="¿Eliminar?"
+                          onConfirm={() => eliminar(r)}
+                        />
                       </td>
                     </tr>
                   ))
