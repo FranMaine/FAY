@@ -1,0 +1,38 @@
+name: Resultados Argentino de Optimist (Regattas Live)
+
+# Cada 10 minutos, los días del 54º Campeonato Argentino de Optimist y del
+# Encuentro Nacional de Principiantes 2026 (Mendoza, 8 al 11 de diciembre),
+# llama a /api/cron/regattaslive: lee la página de resultados en vivo y carga
+# las tablas en Orzando. No publica: los campeonatos quedan en borrador.
+#
+# Los horarios de cron van en UTC (Argentina = UTC-3): de 9 a 23 h de Argentina
+# es de 12:00 a 02:59 UTC del día siguiente. La ruta vuelve a comprobar el día y
+# la hora de Argentina, así que un disparo de más no hace nada. GitHub puede
+# demorar las ejecuciones programadas unos minutos.
+#
+# Si la tabla de la página no se puede importar con seguridad, la ruta responde
+# con error, esta tarea queda en rojo y GitHub manda un mail.
+on:
+  schedule:
+    - cron: '*/10 12-23 8-11 12 *'
+    - cron: '*/10 0-2 9-12 12 *'
+  workflow_dispatch:
+
+# La tarea solo llama a una URL pública: no necesita ningún permiso sobre el repositorio.
+permissions: {}
+
+concurrency:
+  group: regattaslive-optimist
+  cancel-in-progress: false
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Importar resultados
+        run: |
+          codigo=$(curl -sS -m 120 -X POST -o respuesta.json -w '%{http_code}' https://orzando.com.ar/api/cron/regattaslive)
+          cat respuesta.json
+          echo
+          [ "$codigo" = "200" ] || exit 1
