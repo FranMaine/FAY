@@ -3,7 +3,8 @@ name: Resultados Argentino de Optimist (Regattas Live)
 # Cada 10 minutos, los días del 54º Campeonato Argentino de Optimist y del
 # Encuentro Nacional de Principiantes 2026 (Mendoza, 8 al 11 de diciembre),
 # llama a /api/cron/regattaslive: lee la página de resultados en vivo y carga
-# las tablas en Orzando. No publica: los campeonatos quedan en borrador.
+# las tablas en Orzando y las publica. Hay un respaldo externo en cron-job.org que
+# llama a la misma URL, porque GitHub a veces demora o saltea ejecuciones.
 #
 # Los horarios de cron van en UTC (Argentina = UTC-3): de 9 a 23 h de Argentina
 # es de 12:00 a 02:59 UTC del día siguiente. La ruta vuelve a comprobar el día y

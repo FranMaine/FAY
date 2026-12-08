@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { permitir } from '@/lib/rate-limit';
 import { registrarAuditoria } from '@/lib/auditoria';
 import { refrescarSitio } from '@/lib/refrescar-cache';
+import { avisarResultadosPublicados } from '@/lib/avisos-resultados';
+import { sendEmail } from '@/lib/email';
+import { SITE_URL } from '@/lib/site';
 import { mensajeDeError } from '@/lib/utils';
 import { importCampeonatoResults } from '@/lib/extractors/import-service';
 import { validarResultados } from '@/lib/barlovento';
@@ -21,15 +24,17 @@ export const maxDuration = 60;
 const ACCION = 'regattaslive.importar';
 const ACCION_FALLO = 'regattaslive.fallo';
 const ACTOR = { email: 'sistema', name: 'Importación automática (Regattas Live)' };
+// Quienes reciben el aviso de que se cargó el primer resultado de cada campeonato.
+const AVISAR_A = ['orzandovela@gmail.com', 'franmaine1@gmail.com'];
 
 // Lee la página de resultados en vivo del Campeonato Argentino de Optimist y del
 // Encuentro Nacional de Principiantes 2026 (Mendoza) e importa cada tabla al
 // campeonato que corresponde. La llama una tarea de GitHub Actions cada 10
 // minutos los días del campeonato (ver .github/workflows/regattaslive-optimist.yml).
 //
-// Los campeonatos ya existen en Orzando y NO se publican acá: los resultados son
-// provisorios y publicar manda mails a los regatistas. Se cargan en el estado que
-// tengan (borrador) y se publican a mano cuando estén los finales. Idempotente:
+// Los campeonatos ya existen en Orzando. Cada carga los deja PUBLICADOS (como la
+// del Argentino de 420) y avisa por mail a quienes figuran: al publicar, a todos;
+// en las actualizaciones siguientes, solo a quienes les cambió algo. Idempotente:
 // si la tabla no cambió desde la última carga, no hace nada.
 //
 // Sin clave, igual que la de Barlovento: siempre lee la misma página fija.
@@ -74,7 +79,7 @@ export async function POST(request: Request) {
       try {
         const campeonato = await prisma.campeonato.findFirst({
           where: { nombre: { equals: nombre, mode: 'insensitive' }, anio },
-          select: { id: true },
+          select: { id: true, estado: true },
         });
         if (!campeonato) throw new Error(`No existe el campeonato "${nombre}" ${anio} en Orzando`);
 
@@ -118,7 +123,31 @@ export async function POST(request: Request) {
           continue;
         }
         const resultado = await importCampeonatoResults(campeonato.id, filas);
+        const esPrimero = !(await prisma.auditLog.findFirst({ where: { accion: ACCION, entidadId: campeonato.id }, select: { id: true } }));
+        await prisma.campeonato.update({
+          where: { id: campeonato.id },
+          data: { estado: 'PUBLICADO', fuenteUrl: PAGINA_REGATTASLIVE },
+        });
         await registrarAuditoria(ACTOR, ACCION, 'Campeonato', campeonato.id, { nombre, hash, ...resumen });
+        const campeonatoId = campeonato.id;
+        after(() => avisarResultadosPublicados(campeonatoId));
+        // Primera carga: aviso a los administradores para que lo revisen enseguida.
+        if (esPrimero) {
+          const enlace = `${SITE_URL}/campeonatos/${campeonatoId}`;
+          after(async () => {
+            for (const to of AVISAR_A) {
+              await sendEmail({
+                to,
+                subject: `Se cargaron los resultados: ${nombre}`,
+                html: `<div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+                  <h2 style="color: #1e293b;">Ya están los resultados en Orzando</h2>
+                  <p>Se importaron y publicaron automáticamente desde Regattas Live (<strong>${nombre}</strong>): <strong>${resumen.participantes}</strong> participantes, <strong>${resumen.regatas}</strong> regatas. Son resultados provisorios y se van actualizando solos.</p>
+                  <p style="margin: 24px 0;"><a href="${enlace}" style="background: #2563eb; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; display: inline-block;">Revisar la tabla</a></p>
+                </div>`,
+              });
+            }
+          });
+        }
         respuesta.push({ importado: true, campeonatoId: campeonato.id, ...resumen, stats: resultado.stats });
       } catch (error) {
         hayError = mensajeDeError(error, 'Error al importar');
