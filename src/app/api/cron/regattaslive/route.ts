@@ -26,6 +26,25 @@ const ACCION_FALLO = 'regattaslive.fallo';
 // Máximo de regatistas que una carga puede quitar de un campeonato por haber desaparecido de la fuente.
 const MAX_BAJAS = 5;
 const ACTOR = { email: 'sistema', name: 'Importación automática (Regattas Live)' };
+// Quien recibe un mail por cada cambio que se carga (o que no se pudo cargar).
+const AVISO_CAMBIOS = 'franmaine1@gmail.com';
+
+function escaparHTML(texto: string): string {
+  return texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function avisarCambio(subject: string, cuerpo: string) {
+  try {
+    await sendEmail({
+      to: AVISO_CAMBIOS,
+      subject,
+      html: `<div style="font-family: sans-serif; max-width: 520px; margin: 0 auto;">${cuerpo}<p style="color: #94a3b8; font-size: 12px;">Fuente: ${PAGINA_REGATTASLIVE}</p></div>`,
+    });
+  } catch (error) {
+    console.error('[regattaslive] no se pudo mandar el aviso', error);
+  }
+}
+
 // Quienes reciben el aviso de que se cargó el primer resultado de cada campeonato.
 const AVISAR_A = ['orzandovela@gmail.com', 'franmaine1@gmail.com'];
 
@@ -86,6 +105,8 @@ export async function POST(request: Request) {
         if (!campeonato) throw new Error(`No existe el campeonato "${nombre}" ${anio} en Orzando`);
 
         const hash = createHash('sha256').update(JSON.stringify(clase.filas)).digest('hex');
+        let regatasAntes: number | null = null;
+        let participantesAntes: number | null = null;
         if (!prueba) {
           const previo = await prisma.auditLog.findFirst({
             where: { accion: ACCION, entidadId: campeonato.id },
@@ -96,6 +117,9 @@ export async function POST(request: Request) {
             respuesta.push({ clase: clase.codigo, sinCambios: true });
             continue;
           }
+          const detallePrevio = previo?.detalle as { regatas?: number; participantes?: number } | null;
+          regatasAntes = detallePrevio?.regatas ?? null;
+          participantesAntes = detallePrevio?.participantes ?? null;
           if (!reintentar) {
             const fallo = await prisma.auditLog.findFirst({
               where: { accion: ACCION_FALLO, entidadId: entidadFallo },
@@ -115,7 +139,19 @@ export async function POST(request: Request) {
           const problemas = validarResultados(filas);
           if (problemas.length > 0) throw new Error(`No se importó: ${problemas.join('; ')}`);
         } catch (error) {
-          if (!prueba) await registrarAuditoria(ACTOR, ACCION_FALLO, 'Campeonato', entidadFallo, { hash, motivo: mensajeDeError(error) });
+          if (!prueba) {
+            await registrarAuditoria(ACTOR, ACCION_FALLO, 'Campeonato', entidadFallo, { hash, motivo: mensajeDeError(error) });
+            // Una sola vez por versión de la tabla: las siguientes corridas la ven como falloConocido.
+            const motivo = mensajeDeError(error);
+            after(() =>
+              avisarCambio(
+                `No se pudo cargar: ${nombre}`,
+                `<p>La carga automática desde Regattas Live encontró cambios en <strong>${nombre}</strong> pero <strong>no los importó</strong> porque algo no cierra:</p>
+                 <p style="color:#b91c1c;">${escaparHTML(motivo)}</p>
+                 <p>En Orzando quedan los resultados anteriores. Se vuelve a intentar sola cuando la tabla cambie.</p>`
+              )
+            );
+          }
           throw error;
         }
 
@@ -135,13 +171,19 @@ export async function POST(request: Request) {
           where: { regata: { campeonatoId: campeonato.id }, regatistaId: { notIn: resultado.regatistaIds } },
           select: { id: true, regatista: { select: { nombre: true } } },
         });
+        let quitados: string[] = [];
         if (sobrantes.length > 0) {
           const quienes = [...new Set(sobrantes.map((s) => s.regatista.nombre))];
           if (quienes.length > MAX_BAJAS) {
+            const motivo = `${quienes.length} regatistas dejaron de figurar en la tabla de ${clase.codigo}: no se los quitó, revisar a mano (${quienes.slice(0, 5).join(', ')}...)`;
+            // Con el hash: las corridas siguientes la ven como falloConocido y no repiten el mail.
+            await registrarAuditoria(ACTOR, ACCION_FALLO, 'Campeonato', entidadFallo, { hash, motivo });
+            after(() => avisarCambio(`Revisar a mano: ${nombre}`, `<p>${escaparHTML(motivo)}</p><p>El resto de la tabla sí se actualizó.</p>`));
             throw new Error(`${quienes.length} regatistas dejaron de figurar en la tabla de ${clase.codigo}: no se borró nada, revisar a mano (${quienes.slice(0, 5).join(', ')}...)`);
           }
           await prisma.resultado.deleteMany({ where: { id: { in: sobrantes.map((s) => s.id) } } });
           await registrarAuditoria(ACTOR, 'regattaslive.quitar', 'Campeonato', campeonato.id, { nombre, quitados: quienes });
+          quitados = quienes;
         }
         const esPrimero = !(await prisma.auditLog.findFirst({ where: { accion: ACCION, entidadId: campeonato.id }, select: { id: true } }));
         await prisma.campeonato.update({
@@ -167,6 +209,23 @@ export async function POST(request: Request) {
               });
             }
           });
+        }
+        // Aviso de cada cambio que se cargó (la primera carga ya tiene su propio mail arriba).
+        if (!esPrimero) {
+          const enlace = `${SITE_URL}/campeonatos/${campeonatoId}`;
+          const novedades: string[] = [];
+          if (regatasAntes !== null && resumen.regatas !== regatasAntes) novedades.push(`Regatas: ${regatasAntes} → <strong>${resumen.regatas}</strong>`);
+          if (participantesAntes !== null && resumen.participantes !== participantesAntes) novedades.push(`Participantes: ${participantesAntes} → <strong>${resumen.participantes}</strong>`);
+          if (quitados.length > 0) novedades.push(`Ya no figuran (se quitaron): ${quitados.map(escaparHTML).join(', ')}`);
+          if (novedades.length === 0) novedades.push('Correcciones en puntos o puestos (misma cantidad de regatas y participantes).');
+          after(() =>
+            avisarCambio(
+              `Se actualizaron los resultados: ${nombre} (${resumen.regatas} regatas)`,
+              `<p>La carga automática desde Regattas Live actualizó <strong>${nombre}</strong> en Orzando:</p>
+               <ul>${novedades.map((n) => `<li>${n}</li>`).join('')}</ul>
+               <p style="margin: 24px 0;"><a href="${enlace}" style="background: #2563eb; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; display: inline-block;">Ver la tabla</a></p>`
+            )
+          );
         }
         respuesta.push({ importado: true, campeonatoId: campeonato.id, ...resumen, stats: resultado.stats });
       } catch (error) {
