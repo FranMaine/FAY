@@ -23,6 +23,8 @@ export const maxDuration = 60;
 
 const ACCION = 'regattaslive.importar';
 const ACCION_FALLO = 'regattaslive.fallo';
+// Máximo de regatistas que una carga puede quitar de un campeonato por haber desaparecido de la fuente.
+const MAX_BAJAS = 5;
 const ACTOR = { email: 'sistema', name: 'Importación automática (Regattas Live)' };
 // Quienes reciben el aviso de que se cargó el primer resultado de cada campeonato.
 const AVISAR_A = ['orzandovela@gmail.com', 'franmaine1@gmail.com'];
@@ -123,6 +125,24 @@ export async function POST(request: Request) {
           continue;
         }
         const resultado = await importCampeonatoResults(campeonato.id, filas);
+
+        // Si los organizadores sacan a alguien de la tabla (ej: lo pasaron a otra
+        // clase), el import solo actualiza y su fila vieja quedaría ahí, con un
+        // puesto repetido. Se borran los resultados de quienes ya no figuran. Con
+        // un tope: si desaparecen muchos de golpe, es más probable que la página
+        // haya devuelto una tabla incompleta que un cambio real, y se avisa.
+        const sobrantes = await prisma.resultado.findMany({
+          where: { regata: { campeonatoId: campeonato.id }, regatistaId: { notIn: resultado.regatistaIds } },
+          select: { id: true, regatista: { select: { nombre: true } } },
+        });
+        if (sobrantes.length > 0) {
+          const quienes = [...new Set(sobrantes.map((s) => s.regatista.nombre))];
+          if (quienes.length > MAX_BAJAS) {
+            throw new Error(`${quienes.length} regatistas dejaron de figurar en la tabla de ${clase.codigo}: no se borró nada, revisar a mano (${quienes.slice(0, 5).join(', ')}...)`);
+          }
+          await prisma.resultado.deleteMany({ where: { id: { in: sobrantes.map((s) => s.id) } } });
+          await registrarAuditoria(ACTOR, 'regattaslive.quitar', 'Campeonato', campeonato.id, { nombre, quitados: quienes });
+        }
         const esPrimero = !(await prisma.auditLog.findFirst({ where: { accion: ACCION, entidadId: campeonato.id }, select: { id: true } }));
         await prisma.campeonato.update({
           where: { id: campeonato.id },

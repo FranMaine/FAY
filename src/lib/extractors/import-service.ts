@@ -263,5 +263,8 @@ export async function importCampeonatoResults(campeonatoId: string, parsedData: 
       regatasNuevas,
       resultadosInsertados,
     },
+    // Los regatistas que figuran en esta carga (para que quien importa pueda
+    // detectar a los que ya no figuran en la fuente).
+    regatistaIds: [...new Set(filasResueltas.map((f) => f.regatistaId))],
   };
 }
