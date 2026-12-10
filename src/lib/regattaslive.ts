@@ -33,6 +33,9 @@ export function dentroDeVentana(ahora: Date = new Date()): boolean {
 interface CeldaRL {
   v: string;
   discarded?: boolean;
+  // Flota de esa regata (Roja/Azul/Amarilla en la clasificatoria, Oro/Plata/
+  // Bronce en la final); sin flotas la página manda "$undefined".
+  fleet?: string;
 }
 interface FilaRL {
   rank: number;
@@ -186,7 +189,22 @@ export function aParseResult(filas: FilaRL[]): ParseResult[] {
       avance = true;
     }
   }
-  const valorDelCodigo = (regata: number): number | null => valores.get(regata) ?? null;
+  // Respaldo: cuando no se puede despejar (ej: todos los códigos de la regata
+  // están descartados, o en barcos con varios códigos), un código vale lo que
+  // la flota más grande de esa regata + 1 -es lo que se vio siempre en esta
+  // página (57/56 en Timoneles según la regata, 79 en Principiantes). Igual se
+  // valida abajo contra el total de cada barco.
+  const respaldo = (regata: number): number | null => {
+    const porFlota = new Map<string, number>();
+    for (const f of filas) {
+      const c = f.cells[regata];
+      if (!c || !c.v.trim()) continue;
+      const flota = c.fleet && c.fleet !== '$undefined' ? c.fleet : '';
+      porFlota.set(flota, (porFlota.get(flota) ?? 0) + 1);
+    }
+    return porFlota.size ? Math.max(...porFlota.values()) + 1 : null;
+  };
+  const valorDelCodigo = (regata: number): number | null => valores.get(regata) ?? respaldo(regata);
 
   // Flotas finales en el orden en que aparecen (la mejor primero): en la
   // clasificación combinada toda una flota va antes que la siguiente.

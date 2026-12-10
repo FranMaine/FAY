@@ -156,7 +156,10 @@ export async function POST(request: Request) {
           throw error;
         }
 
-        const resumen = { clase: clase.codigo, participantes: filas.length, regatas: Math.max(...filas.map((f) => f.regatas.length)) };
+        // La página marca qué regatas se descartan: la cantidad de descartes del
+        // campeonato es la mayor que tenga algún barco (Orzando la usa para la tabla).
+        const descartes = Math.max(0, ...clase.filas.map((f) => f.cells.filter((c) => c.discarded).length));
+        const resumen = { clase: clase.codigo, participantes: filas.length, regatas: Math.max(...filas.map((f) => f.regatas.length)), descartes };
         if (prueba) {
           respuesta.push({ prueba: true, ...resumen });
           continue;
@@ -189,7 +192,7 @@ export async function POST(request: Request) {
         const esPrimero = !(await prisma.auditLog.findFirst({ where: { accion: ACCION, entidadId: campeonato.id }, select: { id: true } }));
         await prisma.campeonato.update({
           where: { id: campeonato.id },
-          data: { estado: 'PUBLICADO', fuenteUrl: PAGINA_REGATTASLIVE },
+          data: { estado: 'PUBLICADO', fuenteUrl: PAGINA_REGATTASLIVE, descartes },
         });
         await registrarAuditoria(ACTOR, ACCION, 'Campeonato', campeonato.id, { nombre, hash, ...resumen });
         const campeonatoId = campeonato.id;

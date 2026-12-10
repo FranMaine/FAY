@@ -110,7 +110,21 @@ describe('aParseResult', () => {
   });
 
   it('falla si hay un código y no se puede deducir su puntaje', () => {
-    expect(() => aParseResult([fila(1, 'ARG 1', 'Ana', 'A', '171', [c('DNC'), c('BFD')])])).toThrow(/código (DNC|BFD)/);
+    // Sin forma de despejarlo, el respaldo (flota + 1 = 2) no cierra con el total.
+    expect(() => aParseResult([fila(1, 'ARG 1', 'Ana', 'A', '171', [c('DNC'), c('BFD')])])).toThrow(/suman 4/);
+  });
+
+  it('si el código no se puede despejar (descartado o con otro código), vale la flota más grande + 1', () => {
+    // Caso real (Timoneles, regata 6): el único BFD de la regata 3 sin descartar
+    // estaba en un barco que también tenía BFD en la regata 2.
+    const r = aParseResult([
+      fila(1, 'ARG 1', 'Ana', 'A', '3', [c('1'), c('1'), c('1'), c('DNC', true)]),
+      fila(2, 'ARG 2', 'Beto', 'B', '12', [c('BFD', true), c('5'), c('5'), c('2')]),
+      fila(3, 'ARG 3', 'Carla', 'C', '13', [c('3'), c('BFD'), c('BFD'), c('3', true)]),
+      fila(4, 'ARG 4', 'Dino', 'D', '10', [c('4'), c('3'), c('3'), c('4', true)]),
+    ]);
+    expect(r[2].regatas.map((x) => x.puntajeBruto)).toEqual([3, 5, 5, 3]);
+    expect(r[0].regatas[3].puntajeBruto).toBe(5);
   });
 
   it('deduce en rondas cuando ningún barco tiene un único código en la regata', () => {
