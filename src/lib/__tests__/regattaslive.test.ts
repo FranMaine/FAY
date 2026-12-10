@@ -127,6 +127,18 @@ describe('aParseResult', () => {
     expect(r[2].regatas.map((x) => x.puntajeBruto)).toEqual([79, 79, 79, 79]);
   });
 
+  it('guarda la flota final (Oro/Plata/Bronce) en el orden de la página', () => {
+    const conFlota = (f: ReturnType<typeof fila>, label: string) => ({ ...f, group: { label, color: '#000' } });
+    const r = aParseResult([
+      conFlota(fila(1, 'ARG 1', 'Ana', 'A', '2', [c('1'), c('1')]), 'Oro'),
+      conFlota(fila(2, 'ARG 2', 'Beto', 'B', '4', [c('2'), c('2')]), 'Plata'),
+      conFlota(fila(3, 'ARG 3', 'Carla', 'C', '6', [c('3'), c('3')]), 'Bronce'),
+    ]);
+    expect(r.map((x) => [x.flota, x.flotaOrden])).toEqual([['Oro', 0], ['Plata', 1], ['Bronce', 2]]);
+    // Sin dividir (la página manda "$undefined") no se pone flota.
+    expect(aParseResult([fila(1, 'ARG 1', 'Ana', 'A', '1', [c('1')])])[0]).not.toHaveProperty('flota');
+  });
+
   it('no promedia: el código puede valer distinto en cada regata', () => {
     // Caso real (Timoneles, flotas divididas): DNC vale 57 en unas regatas y 56 en otras.
     const r = aParseResult([

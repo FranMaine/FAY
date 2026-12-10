@@ -41,7 +41,16 @@ interface FilaRL {
   club: string | null;
   net: string;
   cells: CeldaRL[];
+  // Flota de la serie final (Oro/Plata/Bronce) cuando la clase ya se dividió;
+  // sin dividir la página manda "$undefined".
+  group?: { label?: string } | string | null;
 }
+
+/**
+ * Sube cuando cambia cómo se lee la página: entra en el hash de la tabla, así
+ * la próxima corrida vuelve a importar aunque la página no haya cambiado.
+ */
+export const VERSION_LECTURA = 2;
 
 export interface ClaseRegattasLive {
   codigo: string;
@@ -179,6 +188,11 @@ export function aParseResult(filas: FilaRL[]): ParseResult[] {
   }
   const valorDelCodigo = (regata: number): number | null => valores.get(regata) ?? null;
 
+  // Flotas finales en el orden en que aparecen (la mejor primero): en la
+  // clasificación combinada toda una flota va antes que la siguiente.
+  const flotaDe = (f: FilaRL) => (typeof f.group === 'object' && f.group?.label?.trim()) || null;
+  const ordenFlotas = [...new Set(filas.map(flotaDe).filter((x): x is string => !!x))];
+
   const resultados: ParseResult[] = [];
   for (const f of filas) {
     const regatas: ParseResult['regatas'] = [];
@@ -206,6 +220,7 @@ export function aParseResult(filas: FilaRL[]): ParseResult[] {
       club: clubNormalizado(f.club),
       puestoOficial: f.rank,
       totalOficial: total,
+      ...(flotaDe(f) ? { flota: flotaDe(f)!, flotaOrden: ordenFlotas.indexOf(flotaDe(f)!) } : {}),
       regatas,
     });
   }

@@ -17,6 +17,7 @@ import {
   aParseResult,
   dentroDeVentana,
   leerClasesRegattasLive,
+  VERSION_LECTURA,
 } from '@/lib/regattaslive';
 
 export const maxDuration = 60;
@@ -104,7 +105,7 @@ export async function POST(request: Request) {
         });
         if (!campeonato) throw new Error(`No existe el campeonato "${nombre}" ${anio} en Orzando`);
 
-        const hash = createHash('sha256').update(JSON.stringify(clase.filas)).digest('hex');
+        const hash = createHash('sha256').update(`v${VERSION_LECTURA}:${JSON.stringify(clase.filas)}`).digest('hex');
         let regatasAntes: number | null = null;
         let participantesAntes: number | null = null;
         if (!prueba) {
@@ -217,6 +218,9 @@ export async function POST(request: Request) {
           if (regatasAntes !== null && resumen.regatas !== regatasAntes) novedades.push(`Regatas: ${regatasAntes} → <strong>${resumen.regatas}</strong>`);
           if (participantesAntes !== null && resumen.participantes !== participantesAntes) novedades.push(`Participantes: ${participantesAntes} → <strong>${resumen.participantes}</strong>`);
           if (quitados.length > 0) novedades.push(`Ya no figuran (se quitaron): ${quitados.map(escaparHTML).join(', ')}`);
+          const flotas = new Map<string, number>();
+          for (const f of filas) if (f.flota) flotas.set(f.flota, (flotas.get(f.flota) ?? 0) + 1);
+          if (flotas.size > 0) novedades.push(`Flotas: ${[...flotas].map(([n, c]) => `${escaparHTML(n)} (${c})`).join(', ')}`);
           if (novedades.length === 0) novedades.push('Correcciones en puntos o puestos (misma cantidad de regatas y participantes).');
           after(() =>
             avisarCambio(
