@@ -100,6 +100,7 @@ export default async function CampeonatoDetailPage({ params }: Props) {
     nombre: c.nombre,
     club: c.club || 'Sin Club',
     totalNeto: c.totalNeto,
+    flota: c.flota,
     datosExtra: c.datosExtra,
     puntajes: c.resultados.map((r) => ({
       regata: r.regataNumero,

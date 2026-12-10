@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -24,6 +24,9 @@ export interface ClasificacionRegatista {
     observacion?: string; // DNF, DSQ, etc.
   }>;
   totalNeto: number;
+  // Flota de la serie final (Oro/Plata/Bronce, Gold/Silver...) cuando el
+  // campeonato se dividió; la tabla muestra un encabezado por flota.
+  flota?: string | null;
   // Columnas "personalizadas" que el admin conservó al importar (ej:
   // "Categoría", "DNI"). No todas las filas tienen las mismas claves -una
   // fila sin valor para una columna extra simplemente no la trae.
@@ -53,6 +56,41 @@ const COLOR_FLOTA: Record<string, string> = {
   verde: 'bg-green-500',
   naranja: 'bg-orange-500',
 };
+
+// Color del punto en el encabezado de cada flota final.
+const COLOR_FLOTA_FINAL: Record<string, string> = {
+  oro: 'bg-yellow-400', gold: 'bg-yellow-400',
+  plata: 'bg-slate-400', silver: 'bg-slate-400',
+  bronce: 'bg-amber-700', bronze: 'bg-amber-700',
+  esmeralda: 'bg-emerald-500', emerald: 'bg-emerald-500',
+};
+
+/**
+ * Flotas finales a mostrar como encabezados: solo si hay más de una y cada una
+ * forma un bloque seguido en la clasificación (toda Oro, después toda Plata...).
+ * En otros campeonatos `flota` guarda categorías mezcladas (U17, Master...) que
+ * no van en bloques, y ahí no se muestra nada.
+ */
+export function flotasEnBloques(filas: { flota?: string | null }[]): boolean {
+  const vistas: string[] = [];
+  for (const f of filas) {
+    const flota = f.flota?.trim();
+    if (!flota) return false;
+    if (vistas[vistas.length - 1] === flota) continue;
+    if (vistas.includes(flota)) return false;
+    vistas.push(flota);
+  }
+  return vistas.length > 1;
+}
+
+function EncabezadoFlota({ flota }: { flota: string }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-foreground">
+      <span className={cn('h-2.5 w-2.5 rounded-full', COLOR_FLOTA_FINAL[flota.toLowerCase()] ?? 'bg-muted')} aria-hidden="true" />
+      Flota {flota}
+    </span>
+  );
+}
 
 function ValorExtra({ campo, valor }: { campo: string; valor: string }) {
   const color = /^flota/i.test(campo) ? COLOR_FLOTA[valor.trim().toLowerCase()] : undefined;
@@ -115,6 +153,12 @@ export function ResultadosTable({ clasificacion, regatas, columnasExtra = [] }: 
     });
   }, [clasificacion, busqueda]);
 
+  // Se decide con la tabla completa (al buscar, las filas siguen en orden).
+  const conFlotas = useMemo(() => flotasEnBloques(clasificacion), [clasificacion]);
+  const empiezaFlota = (idx: number) =>
+    conFlotas && !!clasificacionFiltrada[idx].flota && clasificacionFiltrada[idx].flota !== clasificacionFiltrada[idx - 1]?.flota;
+  const columnas = 4 + regatas.length + columnasExtra.length;
+
   return (
     <div className="w-full space-y-4">
       <div className="relative max-w-sm">
@@ -137,8 +181,14 @@ export function ResultadosTable({ clasificacion, regatas, columnasExtra = [] }: 
 
       {/* Mobile Card View */}
       <div className="md:hidden space-y-4">
-        {clasificacionFiltrada.map((row) => (
-          <div key={row.id} className="bg-surface rounded-xl border border-border p-4 shadow-sm">
+        {clasificacionFiltrada.map((row, idx) => (
+          <Fragment key={row.id}>
+          {empiezaFlota(idx) && (
+            <h3 className={cn('px-1', idx > 0 && 'pt-4')}>
+              <EncabezadoFlota flota={row.flota!} />
+            </h3>
+          )}
+          <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
             <div className="flex justify-between items-start mb-3">
               <div className="flex items-center gap-3">
                 <Badge variant={getPositionBadgeVariant(row.posicion)} className="text-sm px-2 py-1 font-mono">
@@ -185,6 +235,7 @@ export function ResultadosTable({ clasificacion, regatas, columnasExtra = [] }: 
               </div>
             )}
           </div>
+          </Fragment>
         ))}
       </div>
 
@@ -213,7 +264,18 @@ export function ResultadosTable({ clasificacion, regatas, columnasExtra = [] }: 
           </thead>
           <tbody>
             {clasificacionFiltrada.map((row, idx) => (
-              <tr key={row.id} className={cn(
+              <Fragment key={row.id}>
+              {empiezaFlota(idx) && (
+                <tr className="border-b border-border bg-surface-hover">
+                  {/* El texto va en una celda sticky para que no se vaya al
+                      scrollear la tabla de costado. */}
+                  <th scope="rowgroup" colSpan={2} className="px-4 py-2 text-left sticky left-0 bg-surface-hover z-10">
+                    <EncabezadoFlota flota={row.flota!} />
+                  </th>
+                  <td colSpan={columnas - 2} />
+                </tr>
+              )}
+              <tr className={cn(
                 "group border-b border-border hover:bg-surface-hover/50 transition-colors",
                 idx === clasificacionFiltrada.length - 1 && "border-0"
               )}>
@@ -261,6 +323,7 @@ export function ResultadosTable({ clasificacion, regatas, columnasExtra = [] }: 
                   </td>
                 ))}
               </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>
