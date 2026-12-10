@@ -151,13 +151,19 @@ export function aParseResult(filas: FilaRL[]): ParseResult[] {
   const votos = new Map<number, Map<number, number>>();
   for (const f of filas) {
     const incognitas = f.cells.map((c, i) => ({ c, i })).filter(({ c }) => !esNumero(c.v) && !c.discarded);
-    if (incognitas.length !== 1) continue;
+    if (incognitas.length === 0) continue;
+    // Con varias incógnitas solo se puede despejar si son todas el mismo código
+    // (ej: DNC en las 4 regatas): el código vale lo mismo en todas las regatas.
+    const codigo = incognitas[0].c.v.trim().toUpperCase();
+    if (incognitas.some(({ c }) => c.v.trim().toUpperCase() !== codigo)) continue;
     const conocido = f.cells.reduce((s, c) => s + (esNumero(c.v) && !c.discarded ? Number(c.v) : 0), 0);
-    const valor = Number(f.net) - conocido;
+    const valor = (Number(f.net) - conocido) / incognitas.length;
     if (!Number.isFinite(valor) || valor <= 0) continue;
-    const porValor = votos.get(incognitas[0].i) ?? new Map<number, number>();
-    porValor.set(valor, (porValor.get(valor) ?? 0) + 1);
-    votos.set(incognitas[0].i, porValor);
+    for (const { i } of incognitas) {
+      const porValor = votos.get(i) ?? new Map<number, number>();
+      porValor.set(valor, (porValor.get(valor) ?? 0) + 1);
+      votos.set(i, porValor);
+    }
   }
   const valorDelCodigo = (regata: number): number | null => {
     const porValor = votos.get(regata);

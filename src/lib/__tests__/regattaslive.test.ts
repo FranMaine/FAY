@@ -110,6 +110,16 @@ describe('aParseResult', () => {
   });
 
   it('falla si hay un código y no se puede deducir su puntaje', () => {
-    expect(() => aParseResult([fila(1, 'ARG 1', 'Ana', 'A', '171', [c('DNC'), c('DNC')])])).toThrow(/código DNC/);
+    expect(() => aParseResult([fila(1, 'ARG 1', 'Ana', 'A', '171', [c('DNC'), c('BFD')])])).toThrow(/código (DNC|BFD)/);
+  });
+
+  it('deduce el código de filas donde todas las incógnitas son el mismo código', () => {
+    // Caso real (Principiantes, regata 4): ningún barco tenía un único DNC.
+    const r = aParseResult([
+      fila(1, 'ARG 1', 'Ana', 'A', '296', [c('68'), c('70'), c('DNC'), c('DNC')]),
+      fila(2, 'ARG 2', 'Beto', 'B', '316', [c('DNC'), c('DNC'), c('DNC'), c('DNC')]),
+    ]);
+    expect(r[0].regatas.map((x) => x.puntajeBruto)).toEqual([68, 70, 79, 79]);
+    expect(r[1].regatas.map((x) => x.puntajeBruto)).toEqual([79, 79, 79, 79]);
   });
 });
