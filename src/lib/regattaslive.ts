@@ -148,28 +148,36 @@ const esNumero = (v: string) => /^\d+(\.\d+)?$/.test(v.trim());
  * no se importa nada.
  */
 export function aParseResult(filas: FilaRL[]): ParseResult[] {
-  const votos = new Map<number, Map<number, number>>();
-  for (const f of filas) {
-    const incognitas = f.cells.map((c, i) => ({ c, i })).filter(({ c }) => !esNumero(c.v) && !c.discarded);
-    if (incognitas.length === 0) continue;
-    // Con varias incógnitas solo se puede despejar si son todas el mismo código
-    // (ej: DNC en las 4 regatas): el código vale lo mismo en todas las regatas.
-    const codigo = incognitas[0].c.v.trim().toUpperCase();
-    if (incognitas.some(({ c }) => c.v.trim().toUpperCase() !== codigo)) continue;
-    const conocido = f.cells.reduce((s, c) => s + (esNumero(c.v) && !c.discarded ? Number(c.v) : 0), 0);
-    const valor = (Number(f.net) - conocido) / incognitas.length;
-    if (!Number.isFinite(valor) || valor <= 0) continue;
-    for (const { i } of incognitas) {
-      const porValor = votos.get(i) ?? new Map<number, number>();
+  // Por rondas: primero las regatas que se despejan de barcos con un solo código;
+  // con esos valores ya conocidos, barcos que tenían varios códigos (ej: DNC en
+  // las regatas 3 y 4) pasan a tener uno solo, y así hasta que no haya avance.
+  // No se promedia: el valor de un código cambia de regata a regata.
+  const valores = new Map<number, number>();
+  for (let avance = true; avance; ) {
+    avance = false;
+    const votos = new Map<number, Map<number, number>>();
+    for (const f of filas) {
+      let conocido = 0;
+      const incognitas: number[] = [];
+      f.cells.forEach((c, i) => {
+        if (c.discarded || !c.v.trim()) return;
+        if (esNumero(c.v)) conocido += Number(c.v);
+        else if (valores.has(i)) conocido += valores.get(i)!;
+        else incognitas.push(i);
+      });
+      if (incognitas.length !== 1) continue;
+      const valor = Number(f.net) - conocido;
+      if (!Number.isFinite(valor) || valor <= 0) continue;
+      const porValor = votos.get(incognitas[0]) ?? new Map<number, number>();
       porValor.set(valor, (porValor.get(valor) ?? 0) + 1);
-      votos.set(i, porValor);
+      votos.set(incognitas[0], porValor);
+    }
+    for (const [regata, porValor] of votos) {
+      valores.set(regata, [...porValor.entries()].sort((a, b) => b[1] - a[1])[0][0]);
+      avance = true;
     }
   }
-  const valorDelCodigo = (regata: number): number | null => {
-    const porValor = votos.get(regata);
-    if (!porValor) return null;
-    return [...porValor.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  };
+  const valorDelCodigo = (regata: number): number | null => valores.get(regata) ?? null;
 
   const resultados: ParseResult[] = [];
   for (const f of filas) {

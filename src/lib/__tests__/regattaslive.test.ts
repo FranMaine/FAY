@@ -113,13 +113,28 @@ describe('aParseResult', () => {
     expect(() => aParseResult([fila(1, 'ARG 1', 'Ana', 'A', '171', [c('DNC'), c('BFD')])])).toThrow(/código (DNC|BFD)/);
   });
 
-  it('deduce el código de filas donde todas las incógnitas son el mismo código', () => {
-    // Caso real (Principiantes, regata 4): ningún barco tenía un único DNC.
+  it('deduce en rondas cuando ningún barco tiene un único código en la regata', () => {
+    // Caso real (Principiantes, regata 4): el DNC de la regata 4 solo aparecía en
+    // barcos con DNC también en la 3; la 3 se despeja de otro barco.
     const r = aParseResult([
-      fila(1, 'ARG 1', 'Ana', 'A', '296', [c('68'), c('70'), c('DNC'), c('DNC')]),
-      fila(2, 'ARG 2', 'Beto', 'B', '316', [c('DNC'), c('DNC'), c('DNC'), c('DNC')]),
+      fila(1, 'ARG 3', 'Carla', 'C', '82', [c('1'), c('1'), c('DNC'), c('1')]),
+      fila(2, 'ARG 1', 'Ana', 'A', '296', [c('68'), c('70'), c('DNC'), c('DNC')]),
+      fila(3, 'ARG 2', 'Beto', 'B', '316', [c('DNC'), c('DNC'), c('DNC'), c('DNC')]),
+      fila(4, 'ARG 4', 'Dino', 'D', '83', [c('DNC'), c('2'), c('1'), c('1')]),
+      fila(5, 'ARG 5', 'Eva', 'E', '83', [c('2'), c('DNC'), c('1'), c('1')]),
     ]);
-    expect(r[0].regatas.map((x) => x.puntajeBruto)).toEqual([68, 70, 79, 79]);
-    expect(r[1].regatas.map((x) => x.puntajeBruto)).toEqual([79, 79, 79, 79]);
+    expect(r[1].regatas.map((x) => x.puntajeBruto)).toEqual([68, 70, 79, 79]);
+    expect(r[2].regatas.map((x) => x.puntajeBruto)).toEqual([79, 79, 79, 79]);
+  });
+
+  it('no promedia: el código puede valer distinto en cada regata', () => {
+    // Caso real (Timoneles, flotas divididas): DNC vale 57 en unas regatas y 56 en otras.
+    const r = aParseResult([
+      fila(1, 'ARG 1', 'Ana', 'A', '60', [c('1'), c('2'), c('DNC')]),
+      fila(2, 'ARG 2', 'Beto', 'B', '60', [c('1'), c('DNC'), c('2')]),
+      fila(3, 'ARG 3', 'Carla', 'C', '58', [c('DNC'), c('1'), c('1')]),
+      fila(4, 'ARG 4', 'Dino', 'D', '170', [c('DNC'), c('DNC'), c('DNC')]),
+    ]);
+    expect(r[3].regatas.map((x) => x.puntajeBruto)).toEqual([56, 57, 57]);
   });
 });
