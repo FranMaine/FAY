@@ -64,7 +64,9 @@ async function leerListaCampeonatos(claseId: string, anio: number): Promise<Camp
       clase: { select: { nombre: true } },
       sede: { select: { nombre: true, nombreCompleto: true } },
     },
-    orderBy: [{ anio: "desc" }, { nombre: "asc" }],
+    // Del más reciente al más viejo por fecha (no alfabético); los que no
+    // tienen fecha cargada van al final de su año.
+    orderBy: [{ anio: "desc" }, { fechaInicio: { sort: "desc", nulls: "last" } }, { nombre: "asc" }],
   });
   if (campeonatos.length === 0) return [];
 

@@ -91,8 +91,16 @@ export async function getRegatistaProfile(id: string) {
     }
   }
 
-  // Ordenar historial cronológicamente (más nuevo primero)
-  historial.sort((a, b) => b.campeonato.anio - a.campeonato.anio);
+  // Ordenar historial cronológicamente (más nuevo primero): por año y, dentro
+  // del año, por fecha de inicio -antes solo por año, y los del mismo año
+  // quedaban en el orden en que venían de la base. Sin fecha: al final del año.
+  const tiempo = (c: { fechaInicio: Date | null }) => c.fechaInicio?.getTime() ?? -Infinity;
+  historial.sort(
+    (a, b) =>
+      b.campeonato.anio - a.campeonato.anio ||
+      tiempo(b.campeonato) - tiempo(a.campeonato) ||
+      a.campeonato.nombre.localeCompare(b.campeonato.nombre)
+  );
 
   // Ordenar chartData cronológicamente (más viejo primero para el gráfico)
   chartData.sort((a, b) => a.date.getTime() - b.date.getTime());
