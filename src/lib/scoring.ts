@@ -146,9 +146,15 @@ export function aplicarDescartes(
     return resultados.map(r => ({ ...r, descartado: false }));
   }
 
-  // Sort by points descending to find worst results
+  // Sort by points descending to find worst results.
+  // DNE y DGM no se pueden descartar (RRS 90.3(b) / A5): quedan fuera de los
+  // candidatos aunque sean el peor puntaje (ej: Copa Piston 2026, un DNE de 32
+  // contaba en vez de descartarse un 26).
+  const NO_DESCARTABLES = new Set(['DNE', 'DGM']);
   const indexedResults = resultados.map((r, idx) => ({ ...r, originalIndex: idx }));
-  const sorted = [...indexedResults].sort((a, b) => b.puntos - a.puntos);
+  const sorted = indexedResults
+    .filter(r => !NO_DESCARTABLES.has((r.observacion ?? '').trim().toUpperCase()))
+    .sort((a, b) => b.puntos - a.puntos);
 
   // Mark the worst N as discarded
   const discardIndices = new Set(sorted.slice(0, cantidadDescartes).map(r => r.originalIndex));

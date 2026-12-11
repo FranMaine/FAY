@@ -50,6 +50,17 @@ describe('aplicarDescartes', () => {
     expect(result.filter(r => r.descartado).length).toBe(1);
   });
 
+  it('no descarta un DNE ni un DGM aunque sean el peor puntaje', () => {
+    // Caso real: Copa Piston 2026, puesto 18 (9, 1, 32 DNE, 26, 24, 21 → neto 87).
+    const conDNE: ResultadoRegata[] = [9, 1, 32, 26, 24, 21].map((p, i) => ({
+      regataNumero: i + 1, puesto: p, puntos: p, descartado: false, observacion: i === 2 ? 'DNE' : null,
+    }));
+    const result = aplicarDescartes(conDNE, 1);
+    expect(result[2].descartado).toBe(false);
+    expect(result[3].descartado).toBe(true);
+    expect(aplicarDescartes(conDNE.map((r, i) => (i === 2 ? { ...r, observacion: 'DGM' } : r)), 1)[2].descartado).toBe(false);
+  });
+
   it('discards the 2 worst results with 2 discards', () => {
     const result = aplicarDescartes(resultados, 2);
     expect(result[4].descartado).toBe(true); // 8 pts
