@@ -360,9 +360,16 @@ export function agruparTripulaciones(
   const tieneResultadoReal = (c: ClasificacionRegatista) =>
     c.resultados.some((r) => !esPenalidad(r.observacion));
 
+  // Columnas que identifican al bote mismo (vela, número de proa). Si están, alcanzan:
+  // cada tripulante puede ser de otro club (ej: Copa Pistón 2026, último puesto
+  // todo DNC con un regatista de CPNLB y otro de CNSI en el mismo 420).
+  const ES_ID_DE_BOTE = /^(vela|sail|sail ?(no|n[º°]|number|#)|bow|bow ?(no|number|#)|b ?#|proa|n[º°o]? ?(de )?(vela|proa))$/i;
+
   const firmaDeBote = (c: ClasificacionRegatista) => {
     const extra = Object.entries(c.datosExtra ?? {}).filter(([, v]) => String(v).trim() !== '');
     if (extra.length === 0 || c.resultados.length === 0) return null;
+    const ids = extra.filter(([k]) => ES_ID_DE_BOTE.test(k.trim()));
+    if (ids.length > 0) return JSON.stringify(ids.sort(([a], [b]) => a.localeCompare(b)));
     return JSON.stringify([c.club, ...extra.sort(([a], [b]) => a.localeCompare(b))]);
   };
 

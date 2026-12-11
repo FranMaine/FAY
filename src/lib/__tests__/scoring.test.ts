@@ -316,6 +316,24 @@ describe('agruparTripulaciones', () => {
     expect(result.find((r) => r.integrantes)?.integrantes).toHaveLength(2);
   });
 
+  it('groups an all-penalty crew from different clubs when sail and bow match (Copa Pistón 2026)', () => {
+    const dnc = [1, 2].map((n) => ({ regataNumero: n, puesto: 32, puntos: 32, descartado: false, observacion: 'DNC' }));
+    const a = fila({ regatistaId: 'a', club: 'CPNLB', posicionFinal: 30, resultados: dnc, datosExtra: { Bow: '74', Vela: '55350' } });
+    const b = fila({ regatistaId: 'b', club: 'CNSI', posicionFinal: 30, resultados: dnc, datosExtra: { Bow: '74', Vela: '55350' } });
+    const otro = fila({ regatistaId: 'c', club: 'CNSI', posicionFinal: 30, resultados: dnc, datosExtra: { Bow: '75', Vela: '55351' } });
+
+    const result = agruparTripulaciones([a, b, otro], 2);
+    expect(result).toHaveLength(2);
+    expect(result.find((r) => r.integrantes)?.integrantes?.map((i) => i.regatistaId)).toEqual(['a', 'b']);
+  });
+
+  it('without a sail/bow column, all-penalty sailors from different clubs stay apart', () => {
+    const dnc = [1, 2].map((n) => ({ regataNumero: n, puesto: 32, puntos: 32, descartado: false, observacion: 'DNC' }));
+    const a = fila({ regatistaId: 'a', club: 'CPNLB', posicionFinal: 30, resultados: dnc, datosExtra: { Categoria: 'Sub 17' } });
+    const b = fila({ regatistaId: 'b', club: 'CNSI', posicionFinal: 30, resultados: dnc, datosExtra: { Categoria: 'Sub 17' } });
+    expect(agruparTripulaciones([a, b], 2)).toHaveLength(2);
+  });
+
   // Bug real (Gran Prix del Litoral, Optimist): 12 regatistas empatados con el
   // mismo puntaje en todas las regatas se juntaban en UNA fila de 12 nombres,
   // que ensanchaba la tabla y escondía las regatas y el neto.
