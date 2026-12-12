@@ -10,7 +10,7 @@ import { ImgHTMLAttributes } from 'react';
 
 export type ClaseIconSlug =
   | '29er' | '420' | 'f18' | 'finn' | 'grumete' | 'ilca' | 'j24' | 'j70'
-  | 'optimist' | 'raptor' | 'snipe' | 'star';
+  | 'optimist' | 'raptor' | 's33' | 'snipe' | 'star';
 
 export const CLASE_ICONOS: Record<ClaseIconSlug, { label: string }> = {
   '29er': { label: '29er' },
@@ -23,6 +23,7 @@ export const CLASE_ICONOS: Record<ClaseIconSlug, { label: string }> = {
   j70: { label: 'J70' },
   optimist: { label: 'Optimist' },
   raptor: { label: 'RAPTOR' },
+  s33: { label: 'S33' },
   snipe: { label: 'Snipe' },
   star: { label: 'Star' },
 };
@@ -59,6 +60,7 @@ export function slugDeClase(nombreClase: string): ClaseIconSlug | null {
   if (n.includes('j70') || n.includes('j 70')) return 'j70';
   if (n.includes('optimist')) return 'optimist';
   if (n.includes('raptor')) return 'raptor';
+  if (n.includes('s33')) return 's33';
   if (n.includes('snipe')) return 'snipe';
   if (n.includes('star')) return 'star';
   return null;
