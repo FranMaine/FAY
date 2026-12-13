@@ -5,7 +5,7 @@ import { BellIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { desactivarPush, pushSoportado, suscripcionActual } from "@/lib/push-cliente";
+import { activarPush, desactivarPush, pushSoportado, suscripcionActual } from "@/lib/push-cliente";
 import { mensajeDeError } from "@/lib/utils";
 
 type Estado = "cargando" | "sin-configurar" | "no-soportado" | "instalar" | "bloqueado" | "apagado" | "activo";
@@ -47,15 +47,10 @@ export function NotificacionesPush() {
   async function activar() {
     setOcupado(true);
     try {
-      // El permiso se pide antes que nada: iOS solo lo acepta si sale directo del toque.
-      if ((await Notification.requestPermission()) !== "granted") {
+      if (!(await activarPush(clave))) {
         setEstado(Notification.permission === "denied" ? "bloqueado" : "apagado");
         return;
       }
-      await navigator.serviceWorker.register("/sw.js");
-      const registro = await navigator.serviceWorker.ready;
-      const suscripcion = await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clave });
-      await pedir("POST", suscripcion.toJSON());
       setEstado("activo");
       toast.success("Notificaciones activadas en este dispositivo");
     } catch (err) {

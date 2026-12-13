@@ -21,3 +21,22 @@ export async function desactivarPush(): Promise<void> {
   });
   await suscripcion.unsubscribe();
 }
+
+/**
+ * Pide el permiso y deja este dispositivo suscripto. Hay que llamarla directo
+ * desde un toque: iOS no muestra el permiso de otra forma. Devuelve false si
+ * la persona no lo aceptó.
+ */
+export async function activarPush(clave: string): Promise<boolean> {
+  if ((await Notification.requestPermission()) !== 'granted') return false;
+  await navigator.serviceWorker.register('/sw.js');
+  const registro = await navigator.serviceWorker.ready;
+  const suscripcion = await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clave });
+  const res = await fetch('/api/push', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(suscripcion.toJSON()),
+  });
+  if (!res.ok) throw new Error((await res.json()).error || 'No se pudo activar');
+  return true;
+}

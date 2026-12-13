@@ -74,6 +74,7 @@ import { OrganizationJsonLd, WebsiteJsonLd } from '@/components/seo/organization
 import { UpdateBanner } from '@/components/layout/update-banner';
 import { BotonVolver } from '@/components/layout/boton-volver';
 import { AyudaBanner } from '@/components/layout/ayuda-banner';
+import { AvisoNotificaciones } from '@/components/layout/aviso-notificaciones';
 import { RUTA_INIT_SCRIPT } from '@/lib/navegacion';
 import { Analytics } from '@vercel/analytics/next';
 
@@ -160,6 +161,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               franja invisible en el borde inferior igual capturaría los
               toques (cada banner se pone pointer-events-auto de vuelta). */}
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
+            <AvisoNotificaciones />
             <CookieBanner />
             <UpdateBanner version={process.env.VERCEL_GIT_COMMIT_SHA ?? null} />
           </div>
