@@ -15,5 +15,7 @@ export const SITE_NAME = 'Orzando';
 export const EMAIL_PUBLICO = 'contacto@orzando.com.ar';
 
 export const EMAIL_AVISOS = 'orzandovela@gmail.com';
+// Casilla personal del administrador: pedidos de vinculación de perfil para revisar.
+export const EMAIL_REVISIONES = 'franmaine1@gmail.com';
 export const SITE_DESCRIPTION =
   'Resultados, rankings y estadísticas de regatas de vela de Argentina.';

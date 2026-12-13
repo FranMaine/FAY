@@ -159,6 +159,42 @@ export function emailRespuestaDelUsuario(datos: { nombre: string; email: string;
   };
 }
 
+// Aviso al admin: alguien pidió vincular su cuenta con un perfil y hay que revisarlo.
+export function emailSolicitudVinculacion(datos: {
+  nombreCuenta: string;
+  emailCuenta: string;
+  nombreRegatista: string;
+  clubRegatista: string | null;
+  numeroVela: string;
+  club: string;
+  ultimoCampeonato: string;
+  urlSolicitudes: string;
+}) {
+  const declarado = [
+    ['Número de vela', datos.numeroVela],
+    ['Club', datos.club],
+    ['Último campeonato', datos.ultimoCampeonato],
+  ]
+    .filter(([, valor]) => valor)
+    .map(([campo, valor]) => `<li><strong>${campo}:</strong> ${escapeHtml(valor)}</li>`)
+    .join('');
+  const clubPerfil = datos.clubRegatista ? ` (${escapeHtml(datos.clubRegatista)})` : '';
+  return {
+    subject: `Pedido de vinculación para revisar: ${datos.nombreRegatista}`,
+    html: `
+      <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+        <h2 style="color: #1e293b;">Hay un pedido de vinculación</h2>
+        <p><strong>Cuenta:</strong> ${escapeHtml(datos.nombreCuenta)} (${escapeHtml(datos.emailCuenta)})</p>
+        <p><strong>Perfil que pide:</strong> ${escapeHtml(datos.nombreRegatista)}${clubPerfil}</p>
+        <p>Lo que declaró:</p>
+        <ul>${declarado}</ul>
+        <p style="margin: 24px 0;"><a href="${datos.urlSolicitudes}" style="background: #2563eb; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; display: inline-block;">Revisar la solicitud</a></p>
+        <p style="color: #94a3b8; font-size: 12px; margin-top: 32px;">Orzando</p>
+      </div>
+    `,
+  };
+}
+
 export function emailVinculacionAprobada(nombreRegatista: string, urlPerfil: string) {
   return {
     subject: 'Tu perfil de regatista fue vinculado',

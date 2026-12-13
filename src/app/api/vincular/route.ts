@@ -1,10 +1,12 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { refrescarSitio } from '@/lib/refrescar-cache';
 import { prisma } from '@/lib/db';
 import { auth } from '@/lib/auth';
 import { handleApiError } from '@/lib/api-error';
 import { registrarAuditoria } from '@/lib/auditoria';
 import { verificacionSchema, ACCION_SOLICITUD } from '@/lib/vinculacion';
+import { sendEmail, emailSolicitudVinculacion } from '@/lib/email';
+import { EMAIL_REVISIONES } from '@/lib/site';
 
 export async function POST(request: Request) {
   try {
@@ -67,6 +69,29 @@ export async function POST(request: Request) {
       solicitud.id,
       { ...verificacion.data, regatistaId }
     );
+
+    // Aviso al admin, después de responder: si el mail falla, la solicitud ya quedó creada.
+    const origin = new URL(request.url).origin;
+    const cuenta = { nombre: session.user.name || 'Sin nombre', email: session.user.email || 'sin email' };
+    after(async () => {
+      const regatista = await prisma.regatista.findUnique({
+        where: { id: regatistaId },
+        select: { nombre: true, club: { select: { nombre: true } } },
+      });
+      await sendEmail({
+        to: EMAIL_REVISIONES,
+        ...emailSolicitudVinculacion({
+          nombreCuenta: cuenta.nombre,
+          emailCuenta: cuenta.email,
+          nombreRegatista: regatista?.nombre ?? regatistaId,
+          clubRegatista: regatista?.club?.nombre ?? null,
+          numeroVela: verificacion.data.numeroVela,
+          club: verificacion.data.club,
+          ultimoCampeonato: verificacion.data.ultimoCampeonato,
+          urlSolicitudes: `${origin}/admin/solicitudes`,
+        }),
+      });
+    });
 
     return NextResponse.json(solicitud);
   } catch (error) {
