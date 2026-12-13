@@ -6,6 +6,7 @@ import { auth } from '@/lib/auth';
 import { handleApiError } from '@/lib/api-error';
 import { registrarAuditoria } from '@/lib/auditoria';
 import { sendEmail, emailVinculacionRevocada } from '@/lib/email';
+import { enviarPush } from '@/lib/push';
 
 // Un administrador desvincula una cuenta de su ficha de regatista (por
 // ejemplo, porque alguien se vinculó a un perfil que no era suyo). La ficha
@@ -43,6 +44,13 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     );
 
     if (usuario.regatista) {
+      after(() =>
+        enviarPush([userId], {
+          titulo: 'Se desvinculó tu cuenta',
+          texto: `Tu cuenta ya no está vinculada al perfil de ${usuario.regatista!.nombre}.`,
+          url: '/contacto',
+        })
+      );
       after(() => sendEmail({ to: usuario.email, ...emailVinculacionRevocada(usuario.regatista!.nombre) }));
     }
 

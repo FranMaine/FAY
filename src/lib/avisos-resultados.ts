@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { registrarAuditoria } from '@/lib/auditoria';
 import { sendEmail, emailResultadoPublicado, emailResultadoActualizado } from '@/lib/email';
+import { enviarPush } from '@/lib/push';
 import { posicionesFinales } from '@/lib/posiciones-campeonato';
 import { SITE_URL } from '@/lib/site';
 
@@ -105,7 +106,7 @@ export async function avisarResultadosPublicados(campeonatoId: string): Promise<
 
     const usuarios = await prisma.user.findMany({
       where: { regatistaId: { in: aAvisar }, emailVerified: { not: null }, notificarResultados: true },
-      select: { email: true, regatistaId: true, regatista: { select: { nombre: true } } },
+      select: { id: true, email: true, regatistaId: true, regatista: { select: { nombre: true } } },
       take: MAXIMO_AVISOS,
     });
 
@@ -119,7 +120,7 @@ export async function avisarResultadosPublicados(campeonatoId: string): Promise<
           regatistaId: { in: aAvisar },
           user: { emailVerified: { not: null }, notificarFavoritos: true },
         },
-        select: { regatistaId: true, user: { select: { email: true } }, regatista: { select: { nombre: true } } },
+        select: { regatistaId: true, user: { select: { id: true, email: true } }, regatista: { select: { nombre: true } } },
         take: MAXIMO_AVISOS,
       })
     ).filter((f) => !yaAvisados.has(`${f.user.email}|${f.regatistaId}`));
@@ -147,11 +148,24 @@ export async function avisarResultadosPublicados(campeonatoId: string): Promise<
         : emailResultadoPublicado(datos);
     };
 
+    // La notificación al celular, con el mismo criterio que el mail.
+    const pushDe = (userId: string, regatistaId: string, nombreRegatista: string, favorito: boolean) => {
+      const posicion = posicionDe.get(regatistaId) ?? null;
+      const puesto = posicion !== null ? `: puesto ${posicion} de ${totalParticipantes}` : '';
+      return enviarPush([userId], {
+        titulo: fotoPrevia ? 'Se actualizó un resultado' : 'Resultado nuevo',
+        texto: `${favorito ? `${nombreRegatista} en ` : ''}${campeonato.nombre} ${campeonato.anio}${puesto}`,
+        url: `/campeonatos/${campeonato.id}`,
+      });
+    };
+
     for (const u of usuarios) {
       if (!u.regatistaId || !u.regatista) continue;
+      await pushDe(u.id, u.regatistaId, u.regatista.nombre, false);
       await sendEmail({ to: u.email, ...mailDe(u.regatistaId, u.regatista.nombre, false) });
     }
     for (const f of seguidores) {
+      await pushDe(f.user.id, f.regatistaId, f.regatista.nombre, true);
       await sendEmail({ to: f.user.email, ...mailDe(f.regatistaId, f.regatista.nombre, true) });
     }
     return { enviados: usuarios.length + seguidores.length };

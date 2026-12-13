@@ -6,6 +6,7 @@ import { handleApiError } from '@/lib/api-error';
 import { registrarAuditoria } from '@/lib/auditoria';
 import { verificacionSchema, ACCION_SOLICITUD } from '@/lib/vinculacion';
 import { sendEmail, emailSolicitudVinculacion } from '@/lib/email';
+import { enviarPushAdmins } from '@/lib/push';
 import { EMAIL_REVISIONES } from '@/lib/site';
 
 export async function POST(request: Request) {
@@ -77,6 +78,11 @@ export async function POST(request: Request) {
       const regatista = await prisma.regatista.findUnique({
         where: { id: regatistaId },
         select: { nombre: true, club: { select: { nombre: true } } },
+      });
+      await enviarPushAdmins({
+        titulo: 'Pedido de vinculación',
+        texto: `${cuenta.nombre} pide el perfil de ${regatista?.nombre ?? regatistaId}`,
+        url: '/admin/solicitudes',
       });
       await sendEmail({
         to: EMAIL_REVISIONES,

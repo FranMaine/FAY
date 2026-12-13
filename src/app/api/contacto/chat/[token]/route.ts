@@ -5,6 +5,7 @@ import { handleApiError } from '@/lib/api-error';
 import { permitir, ipDeRequest } from '@/lib/rate-limit';
 import { sendEmail, emailRespuestaDelUsuario } from '@/lib/email';
 import { EMAIL_AVISOS } from '@/lib/site';
+import { enviarPushAdmins } from '@/lib/push';
 import { TEXTO_CHAT_MAX } from '@/lib/chat-contacto';
 
 const bodySchema = z.object({ texto: z.string().trim().min(1, 'Escribí tu mensaje').max(TEXTO_CHAT_MAX, `Máximo ${TEXTO_CHAT_MAX} caracteres`) });
@@ -64,6 +65,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       where: { id: conversacion.id },
       data: { leido: false, ultimaActividad: new Date() },
     });
+
+    await enviarPushAdmins({ titulo: `${conversacion.nombre} respondió`, texto: conversacion.asunto, url: '/admin/mensajes' });
 
     const { subject, html } = emailRespuestaDelUsuario({ nombre: conversacion.nombre, email: conversacion.email, asunto: conversacion.asunto, texto });
     await sendEmail({ to: EMAIL_AVISOS, subject, html, replyTo: conversacion.email });

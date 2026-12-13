@@ -10,6 +10,8 @@ const enviar = vi.hoisted(() => vi.fn());
 const auditar = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/db', () => ({ prisma: prismaFalso }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/push', () => ({ enviarPush: push }));
 vi.mock('@/lib/auditoria', () => ({ registrarAuditoria: auditar }));
 vi.mock('@/lib/email', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/email')>()),
@@ -60,17 +62,18 @@ describe('avisarResultadosPublicados', () => {
     prismaFalso.auditLog.findFirst.mockResolvedValue(null);
     prismaFalso.campeonato.findUnique.mockResolvedValue(campeonatoDePrueba());
     prismaFalso.user.findMany.mockResolvedValue([
-      { email: 'beto@mail.com', regatistaId: 'r-beto', regatista: { nombre: 'Beto Pérez' } },
+      { id: 'u-beto', email: 'beto@mail.com', regatistaId: 'r-beto', regatista: { nombre: 'Beto Pérez' } },
     ]);
     prismaFalso.favorito.findMany.mockResolvedValue([]);
   });
 
   it('también avisa a quienes tienen a un regatista del campeonato en favoritos', async () => {
     prismaFalso.favorito.findMany.mockResolvedValue([
-      { regatistaId: 'r-cami', user: { email: 'mama@mail.com' }, regatista: { nombre: 'Cami Ruiz' } },
+      { regatistaId: 'r-cami', user: { id: 'u-mama', email: 'mama@mail.com' }, regatista: { nombre: 'Cami Ruiz' } },
     ]);
     const r = await avisarResultadosPublicados('c1');
     expect(r.enviados).toBe(2);
+    expect(push).toHaveBeenCalledWith(['u-mama'], { titulo: 'Resultado nuevo', texto: 'Cami Ruiz en Semana de Prueba 2026: puesto 3 de 3', url: '/campeonatos/c1' });
     const mail = enviar.mock.calls.map((c) => c[0]).find((m) => m.to === 'mama@mail.com');
     expect(mail.subject).toContain('Cami Ruiz');
     expect(mail.html).toContain('puesto <strong>3</strong> de 3');
@@ -128,7 +131,7 @@ describe('avisarResultadosPublicados', () => {
       vi.clearAllMocks();
       prismaFalso.campeonato.findUnique.mockResolvedValue(campeonatoDePrueba());
       prismaFalso.user.findMany.mockResolvedValue([
-        { email: 'beto@mail.com', regatistaId: 'r-beto', regatista: { nombre: 'Beto Pérez' } },
+        { id: 'u-beto', email: 'beto@mail.com', regatistaId: 'r-beto', regatista: { nombre: 'Beto Pérez' } },
       ]);
       prismaFalso.favorito.findMany.mockResolvedValue([]);
       return foto;

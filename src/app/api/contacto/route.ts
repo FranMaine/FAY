@@ -8,6 +8,7 @@ import { sendEmail, emailNuevoMensajeContacto, emailChatAbierto } from '@/lib/em
 import { nuevoTokenChat, urlChat } from '@/lib/chat-contacto';
 import { EMAIL_AVISOS } from '@/lib/site';
 import { auth } from '@/lib/auth';
+import { enviarPushAdmins } from '@/lib/push';
 
 export async function POST(request: Request) {
   try {
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
     const session = await auth();
     const token = nuevoTokenChat();
     await prisma.mensajeContacto.create({ data: { nombre, email, asunto, mensaje, userId: session?.user?.id ?? null, token } });
+
+    await enviarPushAdmins({ titulo: `Mensaje nuevo de ${nombre}`, texto: asunto, url: '/admin/mensajes' });
 
     // Aviso por mail a la casilla de la web -mejor esfuerzo, ver sendEmail:
     // si RESEND_API_KEY no está configurada o el envío falla, el mensaje ya

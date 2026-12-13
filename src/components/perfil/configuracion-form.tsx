@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { ConfirmDeleteButton } from "@/components/ui/confirm-delete-button";
 import { toast } from "sonner";
 import { mensajeDeError } from "@/lib/utils";
+import { NotificacionesPush } from "@/components/perfil/notificaciones-push";
 
 interface ConfiguracionFormProps {
   apodoInicial: string | null;
@@ -183,6 +184,8 @@ export function ConfiguracionForm({ apodoInicial, notificarInicial, notificarFav
 
   return (
     <div className="space-y-6">
+      <NotificacionesPush />
+
       <Card className="bg-surface border-border">
         <CardHeader>
           <CardTitle>Apodo</CardTitle>

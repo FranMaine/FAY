@@ -1,5 +1,6 @@
 'use client';
 
+import { desactivarPush } from '@/lib/push-cliente';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -17,6 +18,12 @@ import { urlViento } from '@/lib/lugares';
 
 import { useSession, signOut } from 'next-auth/react';
 import { LogOut, Shield } from 'lucide-react';
+
+// Antes de salir, este dispositivo deja de recibir las notificaciones de la cuenta.
+async function cerrarSesion() {
+  await desactivarPush().catch(() => {});
+  await signOut({ callbackUrl: '/' });
+}
 
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -128,7 +135,7 @@ export function Navbar() {
                       {session.user.name || 'Mi Perfil'}
                     </Button>
                   </Link>
-                  <Button variant="ghost" size="sm" onClick={() => signOut({ callbackUrl: '/' })} className="gap-2 text-red-400 hover:text-red-300">
+                  <Button variant="ghost" size="sm" onClick={() => cerrarSesion()} className="gap-2 text-red-400 hover:text-red-300">
                     <LogOut className="h-4 w-4" />
                     Salir
                   </Button>
@@ -243,7 +250,7 @@ export function Navbar() {
                   <Button
                     variant="secondary"
                     className="w-full gap-2 text-red-400"
-                    onClick={() => { setIsOpen(false); signOut({ callbackUrl: '/' }); }}
+                    onClick={() => { setIsOpen(false); cerrarSesion(); }}
                   >
                     <LogOut className="h-4 w-4" />
                     Salir

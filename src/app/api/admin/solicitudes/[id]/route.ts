@@ -6,6 +6,7 @@ import { auth } from '@/lib/auth';
 import { registrarAuditoria, actorDe } from '@/lib/auditoria';
 import { handleApiError } from '@/lib/api-error';
 import { sendEmail, emailVinculacionAprobada } from '@/lib/email';
+import { enviarPush } from '@/lib/push';
 
 export async function PATCH(
   request: Request,
@@ -59,6 +60,15 @@ export async function PATCH(
       // Notificación por mail de que la cuenta quedó verificada -no
       // bloqueamos la respuesta si el envío falla, la vinculación ya
       // quedó confirmada en la base.
+      if (regatista) {
+        after(() =>
+          enviarPush([solicitud.userId], {
+            titulo: 'Te aceptaron la solicitud',
+            texto: `Tu cuenta quedó vinculada al perfil de ${regatista.nombre}.`,
+            url: '/mi-perfil',
+          })
+        );
+      }
       if (usuarioActualizado.email && regatista) {
         after(() =>
           sendEmail({
@@ -72,6 +82,13 @@ export async function PATCH(
         where: { id: solicitudId },
         data: { estado: 'RECHAZADA' }
       });
+      after(() =>
+        enviarPush([solicitud.userId], {
+          titulo: 'No aprobamos tu solicitud',
+          texto: 'No pudimos confirmar que ese perfil sea tuyo. Escribinos si creés que es un error.',
+          url: '/contacto',
+        })
+      );
     }
 
     void registrarAuditoria(

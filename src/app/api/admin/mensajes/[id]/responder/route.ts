@@ -5,6 +5,7 @@ import { prisma } from '@/lib/db';
 import { handleApiError } from '@/lib/api-error';
 import { registrarAuditoria } from '@/lib/auditoria';
 import { sendEmail, emailRespuestaContacto } from '@/lib/email';
+import { enviarPush } from '@/lib/push';
 import { TEXTO_CHAT_MAX, nuevoTokenChat, urlChat } from '@/lib/chat-contacto';
 
 const bodySchema = z.object({ respuesta: z.string().trim().min(1, 'Escribí la respuesta').max(TEXTO_CHAT_MAX, `Máximo ${TEXTO_CHAT_MAX} caracteres`) });
@@ -57,6 +58,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       urlChat: urlChat(token),
     });
     await sendEmail({ to: mensaje.email, subject, html });
+    // La ruta del chat (no la URL completa): se abre dentro de la app instalada.
+    if (userId) await enviarPush([userId], { titulo: 'Te respondimos', texto: mensaje.asunto, url: new URL(urlChat(token)).pathname });
 
     void registrarAuditoria(
       { email: session.user.email || session.user.id, name: session.user.name },

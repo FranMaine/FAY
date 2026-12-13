@@ -47,6 +47,7 @@ model User {
   // cuentas que todavía no la vieron: la ven una sola vez, al entrar a Mi
   // perfil sin tener un perfil vinculado.
   bienvenidaEn     DateTime?
+  suscripcionesPush SuscripcionPush[]
   accounts         Account[]
   sessions         Session[]
   solicitudes      SolicitudVinculacion[]
@@ -436,4 +437,18 @@ model MensajeContactoEntrada {
   createdAt DateTime @default(now())
 
   @@index([mensajeId, createdAt])
+}
+
+// Dispositivos que activaron las notificaciones push (ver src/lib/push.ts):
+// cada navegador o app instalada tiene su propio endpoint.
+model SuscripcionPush {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  endpoint  String   @unique @db.Text
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
