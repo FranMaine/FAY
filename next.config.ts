@@ -73,6 +73,10 @@ const nextConfig: NextConfig = {
   // default implícito del framework.
   images: {
     formats: ["image/avif", "image/webp"],
+    // Las imágenes (escudos, fotos, logos) casi nunca cambian: se guardan 31
+    // días en vez del mínimo por defecto, así se transforman una sola vez
+    // (cada transformación cuenta en el tope del plan gratis).
+    minimumCacheTTL: 2678400,
     // Escudos de clubes y fotos de perfil de regatistas, subidos a Vercel
     // Blob (ver src/lib/upload-imagen.ts) -cada Blob Store público tiene su
     // propio subdominio de *.public.blob.vercel-storage.com.

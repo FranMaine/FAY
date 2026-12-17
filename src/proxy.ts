@@ -79,6 +79,9 @@ export function proxy(request: NextRequest) {
 export const config = {
   // Corre en todas las rutas de página, pero no en assets estáticos ni en
   // la carpeta interna de Next -no tiene sentido evaluarlo ahí y evita
-  // trabajo de más en cada request de un archivo.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png).*)'],
+  // trabajo de más en cada request de un archivo (el CPU del proxy cuenta en
+  // el tope del plan gratis). Los archivos con extensión que cuelgan de
+  // /public (imágenes, íconos, sw.js...) tampoco pasan; sí pasa sitemap.xml
+  // porque se arma consultando la base y el modo mantenimiento tiene que cortarlo.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|logos-categorias/|escudos/|brands/|logros/|sw.js).*)'],
 };

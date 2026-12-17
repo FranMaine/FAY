@@ -12,10 +12,12 @@ import { BotonFavorito } from "@/components/favoritos/boton-favorito";
 // primera visita -si esa persona corre una nueva regata, nadie ve el
 // resultado nuevo en su perfil hasta el próximo deploy. ISR, igual
 // que el resto de las páginas que muestran datos que cambian.
-// Tope de seguridad de 1 hora: los cambios del admin las renuevan al instante (ver
+// Tope de seguridad de 1 día: los cambios del admin las renuevan al instante (ver
 // refrescarSitio en src/lib/refrescar-cache.ts), así que esto solo cubre datos
-// modificados por fuera del sitio.
-export const revalidate = 3600;
+// modificados por fuera del sitio. Son miles de fichas y cada recálculo gasta
+// CPU del plan gratis de Vercel: con 1 hora, los buscadores y bots las
+// reconstruían todas una y otra vez.
+export const revalidate = 86400;
 // Sin ninguna página prearmada: solo habilita que cada una se arme al primer pedido y se guarde (ISR).
 export function generateStaticParams() {
   return [];

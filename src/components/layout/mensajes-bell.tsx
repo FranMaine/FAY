@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { MailIcon } from "lucide-react";
 import { intervaloVisible } from "@/lib/intervalo-visible";
 
-const POLL_MS = 120_000;
+// Cada consulta gasta CPU de Vercel; las respuestas nuevas además llegan por
+// notificación push, así que no hace falta preguntar seguido.
+const POLL_MS = 600_000;
 
 // Sobrecito con globito para quien tiene respuestas sin ver a sus mensajes de
 // /contacto. Si no hay ninguna, no se muestra (no ocupa lugar en la barra).
